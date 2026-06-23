@@ -1,0 +1,25 @@
+#!/bin/bash -l
+#PBS -N sleep-hostname
+#PBS -l select=1
+#PBS -l walltime=00:05:00
+#PBS -j oe
+
+set -euo pipefail
+
+cd "$PBS_O_WORKDIR"
+
+SLEEP_SECONDS=${SLEEP_SECONDS:-10}
+
+echo "PBS_JOBID = ${PBS_JOBID:-}"
+echo "PBS_O_WORKDIR = ${PBS_O_WORKDIR:-}"
+echo "PBS_NODEFILE = ${PBS_NODEFILE:-}"
+echo "HOSTNAME = $(hostname)"
+
+if [[ -n "${PBS_NODEFILE:-}" && -f "${PBS_NODEFILE}" ]]; then
+    echo "Allocated nodes:"
+    sort -u "${PBS_NODEFILE}"
+fi
+
+echo "Sleeping for ${SLEEP_SECONDS} seconds"
+sleep "${SLEEP_SECONDS}"
+echo "Done"
