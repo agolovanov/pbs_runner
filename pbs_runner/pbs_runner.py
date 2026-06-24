@@ -1,4 +1,5 @@
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,78 @@ class Job:
 
     def __repr__(self) -> str:
         return str(self)
+
+    def status(self) -> str | None:
+        """Return the PBS job state, or None when qstat no longer knows the job."""
+        result = subprocess.run(['qstat', '-f', self.id], capture_output=True, text=True)
+
+        if result.returncode != 0:
+            stderr = result.stderr.strip()
+            if 'Job has finished' in stderr:
+                return 'F'
+            if 'Unknown Job Id' in stderr or 'Unknown Job Identifier' in stderr:
+                return None
+            raise RuntimeError(f'qstat failed: {stderr}')
+
+        for line in result.stdout.splitlines():
+            line = line.strip()
+            if line.startswith('job_state = '):
+                return line.split('=', 1)[1].strip()
+
+        raise RuntimeError(f'Could not find job_state in qstat output for {self}')
+
+    def wait(
+        self,
+        polling_rate: float = 10,
+        timeout: float | None = None,
+        *,
+        terminal_states: set[str] | None = None,
+    ) -> str:
+        """Wait until the PBS job reaches a terminal state.
+
+        Parameters
+        ----------
+        polling_rate
+            Seconds between qstat checks.
+        timeout
+            Maximum seconds to wait. ``None`` means no timeout.
+        terminal_states
+            PBS states that count as completion. Defaults to ``{'F'}``.
+
+        Returns
+        -------
+        str
+            Final PBS state. If the job disappears from qstat after being seen,
+            returns ``'F'``.
+        """
+        if polling_rate <= 0:
+            raise ValueError('polling_rate must be positive')
+        if timeout is not None and timeout < 0:
+            raise ValueError('timeout must be non-negative')
+        if terminal_states is None:
+            terminal_states = {'F'}
+
+        start_time = time.monotonic()
+        job_was_seen = False
+
+        while True:
+            state = self.status()
+
+            if state is None and job_was_seen:
+                return 'F'
+            if state in terminal_states:
+                return state
+            if state is not None:
+                job_was_seen = True
+
+            elapsed = time.monotonic() - start_time
+            if timeout is not None and elapsed >= timeout:
+                raise TimeoutError(f'{self} did not finish within {timeout} seconds')
+
+            sleep_time = polling_rate
+            if timeout is not None:
+                sleep_time = min(sleep_time, timeout - elapsed)
+            time.sleep(sleep_time)
 
 
 def retrieve_qsub_job_id(output: str) -> str:

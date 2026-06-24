@@ -45,6 +45,22 @@ def parse_args():
         type=Path,
         help='Optional PBS stdout/stderr output file, passed with qsub -o.',
     )
+    parser.add_argument(
+        '--wait',
+        action='store_true',
+        help='Wait until the submitted job finishes.',
+    )
+    parser.add_argument(
+        '--polling-rate',
+        type=float,
+        default=10,
+        help='Seconds between qstat checks when --wait is used. Defaults to 10.',
+    )
+    parser.add_argument(
+        '--timeout',
+        type=float,
+        help='Maximum seconds to wait when --wait is used.',
+    )
     return parser.parse_args()
 
 
@@ -70,6 +86,10 @@ def main():
     print(f'job.id = {job.id}')
     print(f'job.number = {job.number}')
     print(f'job.job_number = {job.job_number}')
+
+    if args.wait:
+        final_state = job.wait(polling_rate=args.polling_rate, timeout=args.timeout)
+        print(f'final_state = {final_state}')
 
 
 if __name__ == '__main__':
