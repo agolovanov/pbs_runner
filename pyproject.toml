@@ -1,6 +1,6 @@
 [project]
 name = "pbs_runner"
-version = "0.1.0"
+version = "0.2.0"
 description = "Utility to submit PBS jobs from Python"
 authors = [{ name = "Anton Golovanov" }]
 requires-python = ">=3.11"

@@ -1,4 +1,10 @@
 line-length = 120
 
+[lint]
+extend-select = ["D"]
+
+[lint.pydocstyle]
+convention = "numpy"
+
 [format]
 quote-style = "single"

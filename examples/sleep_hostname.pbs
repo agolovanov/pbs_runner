@@ -9,11 +9,20 @@ set -euo pipefail
 cd "$PBS_O_WORKDIR"
 
 SLEEP_SECONDS=${SLEEP_SECONDS:-10}
+FAIL_PROBABILITY=${FAIL_PROBABILITY:-0}
+FAIL_EXIT_CODE=${FAIL_EXIT_CODE:-42}
+
+if ! [[ "${FAIL_PROBABILITY}" =~ ^[0-9]+$ ]] || (( FAIL_PROBABILITY > 100 )); then
+    echo "FAIL_PROBABILITY must be an integer from 0 to 100" >&2
+    exit 2
+fi
 
 echo "PBS_JOBID = ${PBS_JOBID:-}"
 echo "PBS_O_WORKDIR = ${PBS_O_WORKDIR:-}"
 echo "PBS_NODEFILE = ${PBS_NODEFILE:-}"
 echo "HOSTNAME = $(hostname)"
+echo "FAIL_PROBABILITY = ${FAIL_PROBABILITY}"
+echo "FAIL_EXIT_CODE = ${FAIL_EXIT_CODE}"
 
 if [[ -n "${PBS_NODEFILE:-}" && -f "${PBS_NODEFILE}" ]]; then
     echo "Allocated nodes:"
@@ -22,4 +31,12 @@ fi
 
 echo "Sleeping for ${SLEEP_SECONDS} seconds"
 sleep "${SLEEP_SECONDS}"
+
+random_value=$((RANDOM % 100))
+echo "Random failure draw = ${random_value}"
+if (( random_value < FAIL_PROBABILITY )); then
+    echo "Failing with exit code ${FAIL_EXIT_CODE}"
+    exit "${FAIL_EXIT_CODE}"
+fi
+
 echo "Done"
